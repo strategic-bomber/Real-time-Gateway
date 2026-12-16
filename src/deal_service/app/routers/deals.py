@@ -60,6 +60,12 @@ def update_deal_field(
 
     deal = db.get(Deal, deal_id)
 
+    if deal is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Couldn't get the deal"
+        )
+
     if deal.status != "in_progress":
         raise HTTPException(
             status_code=409,
@@ -108,6 +114,12 @@ def update_field_status(
     require_role(participant, "manager")
 
     deal = db.get(Deal, deal_id)
+
+    if deal is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Couldn't get the deal"
+        )
 
     if deal.status != "in_progress":
         raise HTTPException(
@@ -164,6 +176,12 @@ def create_message(
 
     deal = db.get(Deal, deal_id)
 
+    if deal is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Couldn't get the deal"
+        )
+
     if deal.status != "in_progress":
         raise HTTPException(
             status_code=409,
@@ -193,6 +211,12 @@ def complete_deal(
     require_role(participant, "client")
 
     deal = db.get(Deal, deal_id)
+
+    if deal is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Couldn't get the deal"
+        )
 
     if deal.status != "in_progress":
         raise HTTPException(
@@ -249,6 +273,12 @@ def receive_deal(
     require_role(participant, "manager")
 
     deal = db.get(Deal, deal_id)
+    
+    if deal is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Couldn't get the deal"
+        )
 
     if deal.status != "completed":
         raise HTTPException(
