@@ -1,7 +1,12 @@
+from pathlib import Path
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-DATABASE_URL = "sqlite:///./deals.db"
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATABASE_PATH = BASE_DIR / "deals.db"
+
+DATABASE_URL = f"sqlite:///{DATABASE_PATH.as_posix()}"
 
 engine = create_engine(
     DATABASE_URL,
@@ -19,6 +24,8 @@ class Base(DeclarativeBase):
 
 def get_db():
     db = SessionLocal()
+    print("DATABASE PATH:", DATABASE_PATH)
+    print("DATABASE EXISTS:", DATABASE_PATH.exists())
     try:
         yield db
     finally:

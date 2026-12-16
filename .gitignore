@@ -13,5 +13,5 @@ wheels/
 
 # service
 *.db
-uploads/*
-!uploads/.gitkeep
+**/uploads/*
+!**/uploads/.gitkeep

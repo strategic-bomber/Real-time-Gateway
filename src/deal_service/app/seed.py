@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
+from app.database import Base, SessionLocal, engine
 from app.models import Deal, DealField, Participant
 
 
@@ -80,6 +80,7 @@ def seed_database(db: Session):
 
 
 def main():
+    Base.metadata.create_all(bind=engine);
     db = SessionLocal()
 
     try:

@@ -8,3 +8,5 @@ class AttachmentResponse(BaseModel):
     filename: str
     # storage path is missing because it should be hidden
     content_type: str
+    size_bytes: int
+    status: str

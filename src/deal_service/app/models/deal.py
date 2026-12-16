@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.models.deal_field import DealField
     from app.models.participant import Participant
     from app.models.message import Message
+    from app.models.attachment import Attachment
 
 
 class Deal(Base):
@@ -44,6 +45,12 @@ class Deal(Base):
 
     # ORM relationship between Deal and Message
     messages: Mapped[list["Message"]] = relationship(
+        back_populates="deal",
+        cascade="all, delete-orphan",
+    )
+
+    # ORM relationship between Deal and Attachments
+    attachments: Mapped[list["Attachment"]] = relationship(
         back_populates="deal",
         cascade="all, delete-orphan",
     )

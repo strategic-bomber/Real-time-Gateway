@@ -1,13 +1,19 @@
+from pathlib import Path
+from uuid import uuid4
+
+from fastapi import UploadFile, File
+from fastapi.responses import FileResponse
+
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Deal, DealField, Message
+from app.models import Deal, DealField, Message, Attachment
 from app.schemas import (
     DealResponse,
     DealFieldResponse, DealFieldUpdate, DealFieldStatusUpdate,
-    MessageResponse, MessageCreate,
+    MessageResponse, MessageCreate, AttachmentResponse
 )
 
 from app.dependencies.auth import (
@@ -40,8 +46,12 @@ def get_deal(
 # gets list of all deal IDs
 @router.get("/", response_model=list[str])
 def get_deals(db: Session = Depends(get_db)):
-    deals = select(Deal.id)
-    return list(db.scalars(deals).all())
+    deals = db.query(Deal.id).all()
+    result = [deal_id for (deal_id,) in deals]
+
+    print("DEALS FROM API:", result)
+
+    return result
 
 # allows client to update a field
 @router.patch(
@@ -188,6 +198,34 @@ def create_message(
             detail="Deal is not in progress",
         )
 
+    # if ids are duplicated
+    if len(payload.attachment_ids) != len(set(payload.attachment_ids)):
+        raise HTTPException(
+            status_code=400,
+            detail="Duplicate attachment IDs",
+        )
+
+    attachments = []
+
+    if payload.attachment_ids:
+        attachments = (
+            db.query(Attachment)
+            .filter(
+                Attachment.id.in_(payload.attachment_ids),
+                Attachment.deal_id == deal_id,
+                Attachment.status == "uploaded",
+                Attachment.message_id.is_(None),
+            )
+            .with_for_update()
+            .all()
+        )
+
+        if len(attachments) != len(payload.attachment_ids):
+            raise HTTPException(
+                status_code=400,
+                detail="Some attachments are invalid or already attached",
+            )
+
     message = Message(
         deal_id=deal_id,
         sender_id=user_id,
@@ -195,10 +233,236 @@ def create_message(
     )
 
     db.add(message)
+    db.flush()
+
+    for attachment in attachments:
+        attachment.message_id = message.id
+        attachment.status = "attached"
+
     db.commit()
     db.refresh(message)
 
     return message
+
+UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
+MAX_FILE_SIZE = 10 * 1024 * 1024
+MAX_FILES_PER_REQUEST = 5
+MAX_STORAGE_PER_DEAL = 100 * 1024 * 1024
+
+ALLOWED_CONTENT_TYPES = {
+    "image/jpeg" : ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "application/pdf": ".pdf",
+}
+
+@router.post(
+    "/{deal_id}/attachments",
+    response_model=list[AttachmentResponse],
+    status_code=201,
+)
+async def upload_attachments(
+    deal_id: str,
+    files: list[UploadFile] = File(...),
+    user_id: str = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_deal_participant(deal_id, user_id, db)
+
+    deal = db.get(Deal, deal_id)
+
+    if deal is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Couldn't get the deal"
+        )
+
+    if deal.status != "in_progress":
+        raise HTTPException(
+            status_code=409,
+            detail="Deal is not in progress",
+        )
+
+    if not files:
+        raise HTTPException(
+            status_code=400,
+            detail="No files provided",
+        )
+
+    if len(files) > MAX_FILES_PER_REQUEST:
+        raise HTTPException(
+            status_code=413,
+            detail="Too many files in one request",
+        )
+
+    existing_attachments = (
+        db.query(Attachment)
+        .filter(Attachment.deal_id == deal_id)
+        .all()
+    )
+
+    current_size = sum(
+        attachment.size_bytes
+        for attachment in existing_attachments
+    )
+
+    new_attachments = []
+    saved_files = []
+    total_new_size = 0
+
+    try:
+        for file in files:
+            if file.content_type is None:
+                extension = None
+            else: extension = ALLOWED_CONTENT_TYPES.get(file.content_type)
+
+            if extension is None:
+                raise HTTPException(
+                    status_code=415,
+                    detail=f"Unsupported file type: {file.content_type}",
+                )
+
+            content = await file.read(MAX_FILE_SIZE + 1)
+
+            if len(content) > MAX_FILE_SIZE:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File is too large: {file.filename}",
+                )
+
+            total_new_size += len(content)
+
+            if current_size + total_new_size > MAX_STORAGE_PER_DEAL:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Deal storage limit exceeded",
+                )
+
+            UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+            stored_filename = f"{uuid4().hex}{extension}"
+            file_path = UPLOAD_DIR / stored_filename
+
+            file_path.write_bytes(content)
+            saved_files.append(file_path)
+
+            attachment = Attachment(
+                deal_id=deal_id,
+                message_id=None,
+                filename=file.filename or stored_filename,
+                storage_path=f"uploads/{stored_filename}",
+                content_type=file.content_type,
+                size_bytes=len(content),
+                status="uploaded",
+            )
+
+            new_attachments.append(attachment)
+
+        db.add_all(new_attachments)
+        db.commit()
+
+        for attachment in new_attachments:
+            db.refresh(attachment)
+
+        return new_attachments
+
+    except Exception:
+        db.rollback()
+
+        for file_path in saved_files:
+            file_path.unlink(missing_ok=True)
+
+        raise
+
+    finally:
+        for file in files:
+            await file.close()
+
+@router.delete(
+    "/{deal_id}/attachments/{attachment_id}",
+    status_code=204,
+)
+def delete_attachment(
+    deal_id: str,
+    attachment_id: int,
+    user_id: str = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_deal_participant(deal_id, user_id, db)
+
+    attachment = (
+        db.query(Attachment)
+        .filter(
+            Attachment.id == attachment_id,
+            Attachment.deal_id == deal_id,
+        )
+        .first()
+    )
+
+    if attachment is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Attachment not found",
+        )
+
+    if attachment.status != "uploaded":
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete an attachment already attached to a message",
+        )
+
+    file_path = Path(__file__).resolve().parents[2] / attachment.storage_path
+
+    try:
+        db.delete(attachment)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    file_path.unlink(missing_ok=True)
+
+    return None
+
+
+@router.get("/{deal_id}/attachments/{attachment_id}")
+def download_attachment(
+    deal_id: str,
+    attachment_id: int,
+    user_id: str = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    get_deal_participant(deal_id, user_id, db)
+
+    attachment = (
+        db.query(Attachment)
+        .join(Message)
+        .filter(
+            Attachment.id == attachment_id,
+            Message.deal_id == deal_id,
+        )
+        .first()
+    )
+
+    if attachment is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Attachment not found",
+        )
+
+    file_path = Path(__file__).resolve().parents[2] / attachment.storage_path
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="File not found on disk",
+        )
+
+    return FileResponse(
+        path=file_path,
+        media_type=attachment.content_type,
+        filename=attachment.filename,
+    )
 
 # allows client to finilize the deal
 @router.post("/{deal_id}/complete")

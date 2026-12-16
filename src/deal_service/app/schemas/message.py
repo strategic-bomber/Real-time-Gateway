@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.attachment import AttachmentResponse
 
@@ -16,3 +16,4 @@ class MessageResponse(BaseModel):
 
 class MessageCreate(BaseModel):
     text: str
+    attachment_ids: list[int] = Field(default_factory=list)
