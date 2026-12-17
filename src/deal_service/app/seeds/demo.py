@@ -15,6 +15,8 @@ def seed_database(db: Session):
 
     deal = Deal(id=deal_id)
 
+    deal.change_status("in_progress")
+
     fields = [
         DealField(
             name="brand",

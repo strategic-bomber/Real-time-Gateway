@@ -23,6 +23,7 @@ class Deal(Base):
     _status = mapped_column("status", String, nullable=False)
 
     ALLOWED_TRANSITIONS = {
+        None: {"in_progress"},
         "in_progress" : {"completed"},
         "completed": {"received"},
         "receiver": set(),
