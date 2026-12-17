@@ -1,12 +1,14 @@
 from sqlalchemy import ForeignKey, String, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.database import Base
+from app.core.database import Base
 
 # needed so linter knows other fields exist. sqlite will resolve string names
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    from app.models.message import Message, Deal
+    from app.models.deal import Deal    
+    from app.models.message import Message
+    
 
 
 class Attachment(Base):

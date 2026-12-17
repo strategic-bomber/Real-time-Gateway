@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.database import Base, SessionLocal, engine
+from app.core.database import Base, SessionLocal, engine
 from app.models import Deal, DealField, Participant
 
 
