@@ -12,6 +12,7 @@ from app.models import Deal, DealField, Message
 from app.schemas import (
     DealFieldResponse, DealFieldUpdate, DealFieldStatusUpdate,
 )
+from app.services import publish_event
 
 router = APIRouter(
     prefix="/deals",
@@ -70,6 +71,16 @@ def update_deal_field(
 
     db.commit()
     db.refresh(field)
+
+    publish_event(
+        event="field.updated",
+        room=deal_id,
+        payload={
+            "fieldName": field_name,
+            "value": field.value,
+            "updatedBy": user_id,
+        },
+    )
 
     return field
 
@@ -132,5 +143,15 @@ def update_field_status(
 
     db.commit()
     db.refresh(field)
+
+    publish_event(
+        event="field.status_updated",
+        room=deal_id,
+        payload={
+            "fieldName": field_name,
+            "status": field.status,
+            "updatedBy": user_id,
+        },
+    )
 
     return field

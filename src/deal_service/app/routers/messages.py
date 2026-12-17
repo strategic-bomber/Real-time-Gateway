@@ -11,7 +11,7 @@ from app.models import Deal, Message, Attachment
 from app.schemas import (
     MessageResponse, MessageCreate
 )
-from app.services import build_message_response
+from app.services import build_message_response, publish_event
 
 router = APIRouter(
     prefix="/deals",
@@ -90,6 +90,12 @@ def create_message(
 
     db.commit()
     db.refresh(message)
+
+    publish_event(
+        event="message.created",
+        room=deal_id,
+        payload=build_message_response(message),
+    )
 
     return build_message_response(message)
 

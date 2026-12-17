@@ -1,2 +1,3 @@
 from app.services.attachment_service import build_attachment_response, build_message_response
 from app.services.deal_service import build_deal_response
+from app.services.event_service import publish_event

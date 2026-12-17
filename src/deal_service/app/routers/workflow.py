@@ -9,6 +9,7 @@ from app.dependencies.auth import (
     require_role,
 )
 from app.models import Deal, DealField
+from app.services import publish_event, build_deal_response
 
 router = APIRouter(
     prefix="/deals",
@@ -72,6 +73,12 @@ def complete_deal(
     db.commit()
     db.refresh(deal)
 
+    publish_event(
+        event="deal.completed",
+        room=deal_id,
+        payload=build_deal_response(deal),
+    )
+
     return {
         "id": deal.id,
         "status": deal.status,
@@ -105,6 +112,12 @@ def receive_deal(
 
     db.commit()
     db.refresh(deal)
+
+    publish_event(
+        event="deal.received",
+        room=deal_id,
+        payload=build_deal_response(deal),
+    )
 
     return {
         "id": deal.id,
