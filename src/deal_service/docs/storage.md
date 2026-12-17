@@ -1,134 +1,232 @@
+# Хранилище данных (Storage Design)
 
-# Deal Service — Storage Design
+## 1. База данных
 
-## 1. Database
+Сервис использует **SQLite** для хранения данных и **SQLAlchemy** в качестве ORM.
 
-The service uses SQLite as its database and SQLAlchemy as ORM.
+Файл базы данных `deals.db` располагается в корневой директории проекта.
 
-### Tables
+Настройка подключения, создание движка SQLAlchemy и управление сессиями реализованы в `app/core/database.py`.
 
-#### deals
+При запуске приложения выполняется создание таблиц, отсутствующих в базе данных, а также регистрация триггера для контроля переходов статусов сделок.
 
-Stores general deal information.
+## 2. Структура базы данных
 
-| Column | Type | Description |
+### 2.1. Таблица `deals`
+
+Хранит основную информацию о сделках.
+
+| Поле | Тип | Описание |
 |---|---|---|
-| id | TEXT PK | Unique deal identifier |
-| status | TEXT | Current deal status |
-| created_at | DATETIME | Creation timestamp |
+| id | String, PK | Уникальный идентификатор сделки |
+| status | String | Текущий статус сделки |
+| created_at | DateTime | Дата и время создания сделки |
 
-#### deal_fields
+Поле `status` отображается в модели через свойство `status`, а непосредственно в базе данных хранится в столбце `status`, связанном с атрибутом `_status`.
 
-Stores vehicle and seller information.
+Для изменения статуса предусмотрен метод `change_status()`, который проверяет допустимость перехода.
 
-| Column | Type | Description |
+### 2.2. Таблица `deal_fields`
+
+Хранит информацию об автомобиле и продавце, необходимую для оформления сделки.
+
+| Поле | Тип | Описание |
 |---|---|---|
-| id | INTEGER PK | Field identifier |
-| deal_id | TEXT FK | Related deal |
-| name | TEXT | Field name |
-| value | TEXT NULL | Field value |
-| status | TEXT | Field verification status |
+| id | Integer, PK | Идентификатор поля |
+| deal_id | String, FK | Идентификатор связанной сделки |
+| name | String | Название поля |
+| value | String, NULL | Значение поля |
+| status | String | Статус проверки поля |
 
-Unique constraint: (deal_id, name).
+Для пары `(deal_id, name)` установлено ограничение уникальности. Это предотвращает создание нескольких полей с одинаковым названием в рамках одной сделки.
 
-#### participants
+При создании записи статус поля по умолчанию устанавливается в `pending`.
 
-Stores users participating in a deal.
+### 2.3. Таблица `participants`
 
-| Column | Type | Description |
+Хранит информацию об участниках сделки.
+
+| Поле | Тип | Описание |
 |---|---|---|
-| id | INTEGER PK | Participant identifier |
-| deal_id | TEXT FK | Related deal |
-| user_id | TEXT | User identifier |
-| role | TEXT | client or manager |
+| id | Integer, PK | Идентификатор записи |
+| deal_id | String, FK | Идентификатор связанной сделки |
+| user_id | String | Идентификатор пользователя |
+| role | String | Роль пользователя |
 
-Unique constraint: (deal_id, user_id).
+В системе предусмотрены две роли:
 
-#### messages
+- `client` — клиент;
+- `manager` — менеджер.
 
-Stores chat messages.
+Для пары `(deal_id, user_id)` установлено ограничение уникальности. Один пользователь не может быть добавлен в одну сделку несколько раз.
 
-| Column | Type | Description |
+### 2.4. Таблица `messages`
+
+Хранит сообщения участников сделки.
+
+| Поле | Тип | Описание |
 |---|---|---|
-| id | INTEGER PK | Message identifier |
-| deal_id | TEXT FK | Related deal |
-| sender_id | TEXT | Sender identifier |
-| text | TEXT NULL | Message content |
-| created_at | DATETIME | Creation timestamp |
+| id | Integer, PK | Идентификатор сообщения |
+| deal_id | String, FK | Идентификатор связанной сделки |
+| sender_id | String | Идентификатор отправителя |
+| text | Text, NULL | Текст сообщения |
+| created_at | DateTime | Дата и время создания сообщения |
 
-#### attachments
+Текст сообщения может отсутствовать, поскольку сообщение может использоваться для передачи вложений.
 
-Stores attachment metadata. Actual files are stored on disk.
+Сообщения связаны со сделкой и могут содержать несколько вложений.
 
-| Column | Type | Description |
+### 2.5. Таблица `attachments`
+
+Хранит метаданные загруженных файлов. Содержимое файлов сохраняется отдельно в файловой системе, в директории `uploads/`.
+
+| Поле | Тип | Описание |
 |---|---|---|
-| id | INTEGER PK | Attachment identifier |
-| message_id | INTEGER FK | Related message |
-| filename | TEXT | Original filename |
-| storage_path | TEXT | File storage path |
-| content_type | TEXT | MIME type |
+| id | Integer, PK | Идентификатор вложения |
+| deal_id | String, FK | Идентификатор связанной сделки |
+| message_id | Integer, FK, NULL | Идентификатор сообщения |
+| sender_id | String | Идентификатор пользователя, загрузившего файл |
+| filename | String | Исходное имя файла |
+| storage_path | String | Путь к файлу в хранилище |
+| content_type | String | MIME-тип файла |
+| size_bytes | Integer | Размер файла в байтах |
+| status | String | Текущий статус вложения |
 
-A message can contain multiple attachments.
+Поле `message_id` допускает значение `NULL`. Это необходимо, поскольку загрузка файла и отправка сообщения являются отдельными операциями.
 
-## 2. Relationships
+После отправки сообщения выбранные вложения связываются с ним посредством установки `message_id`.
 
-- One deal has multiple fields.
-- One deal has multiple participants.
-- One deal has multiple messages.
-- One message can have multiple attachments.
+Предусмотрены следующие статусы вложений:
 
-## 3. Field statuses
-
-| Status | Description |
+| Статус | Описание |
 |---|---|
-| pending | Awaiting manager review |
-| approved | Approved by manager |
-| changes_requested | Client must correct the value |
+| `uploaded` | Файл загружен, но ещё не прикреплён к сообщению |
+| `attached` | Файл прикреплён к сообщению |
 
-### Allowed transitions
+Путь к файлу хранится в базе данных, а само содержимое — на диске. Поле `storage_path` не передаётся клиенту в API-ответах.
 
-- pending -> approved
-- pending -> changes_requested
-- changes_requested -> pending (after client modification)
-- approved -> terminal state (editing prohibited)
+## 3. Связи между таблицами
 
-## 4. Deal statuses
+Основные связи между сущностями реализованы средствами ORM SQLAlchemy.
 
-| Status | Description |
+- Одна сделка (`deals`) содержит несколько полей (`deal_fields`).
+- Одна сделка может иметь несколько участников (`participants`).
+- Одна сделка содержит несколько сообщений (`messages`).
+- Одна сделка может иметь несколько вложений (`attachments`).
+- Одно сообщение может содержать несколько вложений (`attachments`).
+
+Каждая запись в `deal_fields`, `participants`, `messages` и `attachments` связана с конкретной сделкой через внешний ключ `deal_id`.
+
+Вложения связаны с сообщениями через внешний ключ `message_id`. До прикрепления к сообщению это поле остаётся пустым.
+
+### Каскадное удаление
+
+В ORM-связях между сделкой и её дочерними сущностями, а также между сообщением и вложениями настроен параметр `cascade="all, delete-orphan"`.
+
+Он обеспечивает каскадное удаление связанных ORM-записей при удалении родительского объекта через SQLAlchemy.
+
+Каскадное удаление через SQLAlchemy распространяется
+на записи в базе данных, но не удаляет физические файлы
+из файловой системы.
+
+Удаление файлов выполняется отдельно средствами приложения.
+При удалении отдельных вложений файл удаляется из uploads/.
+Автоматическое удаление файлов при удалении всей сделки
+пока не реализовано.
+
+
+## 4. Статусы полей сделки
+
+Каждое поле сделки имеет собственный статус проверки.
+
+| Статус | Описание |
 |---|---|
-| in_progress | Deal is being processed |
-| completed | Client completed the buyout |
-| received | Vehicle accepted into warehouse |
+| `pending` | Поле ожидает проверки менеджером |
+| `approved` | Значение поля одобрено менеджером |
+| `changes_requested` | Менеджер запросил исправление значения |
 
-### Allowed transitions
+Основные переходы:
 
-**in_progress -> completed**
+- `pending` → `approved` — менеджер одобряет значение.
+- `pending` → `changes_requested` — менеджер запрашивает исправление.
+- `changes_requested` → `pending` — клиент изменяет значение, после чего поле снова ожидает проверки.
+- После одобрения изменение поля ограничивается бизнес-логикой приложения.
 
-Triggered by the client through POST /deals/{dealId}/complete.
+Проверка допустимости операций с полями выполняется на уровне приложения.
 
-Conditions:
-- All required fields have values.
-- All required fields are approved.
+## 5. Статусы сделок
 
-**completed -> received**
+Каждая сделка проходит последовательные этапы обработки.
 
-Triggered by the manager through POST /deals/{dealId}/receive.
+| Статус | Описание |
+|---|---|
+| `in_progress` | Сделка находится в процессе оформления |
+| `completed` | Клиент завершил оформление сделки |
+| `received` | Менеджер принял автомобиль на склад |
 
-Condition:
-- Deal status must be completed.
+### Допустимые переходы
 
-No other status transitions are allowed.
+**`in_progress` → `completed`**
 
-## 5. Demo data
+Выполняется клиентом через:
 
-Deal ID: deal-001
+`POST /deals/{deal_id}/complete`
 
-Participants:
-- client-001 (client)
-- manager-001 (manager)
+Условия перехода:
 
-The demo deal contains 10 vehicle and seller fields.
+- Все обязательные поля заполнены.
+- Все обязательные поля имеют статус `approved`.
 
-Initial deal status: in_progress.
+**`completed` → `received`**
 
-Initial field status: pending.
+Выполняется менеджером через:
+
+`POST /deals/{deal_id}/receive`
+
+Условие перехода: сделка должна иметь статус `completed`.
+
+Другие переходы статусов запрещены.
+
+### Контроль переходов
+
+Проверка переходов реализована на двух уровнях.
+
+**Уровень приложения**
+
+В модели `Deal` определён метод `change_status()`, который проверяет допустимость перехода согласно словарю `ALLOWED_TRANSITIONS`.
+
+**Уровень базы данных**
+
+В `app/core/database.py` определён триггер `check_deal_status_transition`.
+
+Он проверяет изменение поля `status` в таблице `deals` и запрещает недопустимые переходы непосредственно на уровне SQLite.
+
+Разрешены следующие случаи:
+
+- `in_progress` → `completed`;
+- `completed` → `received`;
+- сохранение текущего статуса без изменений.
+
+При попытке выполнить недопустимый переход SQLite прерывает операцию с ошибкой `Invalid deal status transition`.
+
+## 6. Демонстрационные данные
+
+Для проверки работы сервиса предусмотрена демонстрационная сделка.
+
+**Идентификатор сделки:** `deal-001`
+
+Участники:
+
+| Идентификатор пользователя | Роль |
+|---|---|
+| `client-001` | Клиент (`client`) |
+| `manager-001` | Менеджер (`manager`) |
+
+Демонстрационная сделка содержит 10 полей с информацией об автомобиле и продавце.
+
+Начальное состояние:
+
+- Статус сделки: `in_progress`.
+- Статус полей: `pending`.
+
+Демонстрационные данные создаются с помощью скрипта `app/seeds/demo.py`.
