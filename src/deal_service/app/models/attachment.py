@@ -29,6 +29,8 @@ class Attachment(Base):
         nullable=True,
     )
 
+    sender_id: Mapped[str] = mapped_column(String, nullable=False)
+
     # back ORM relationship between Message and attachment
     message: Mapped["Message"] = relationship(back_populates="attachments")
     # back ORM relationship between Deal and attachment

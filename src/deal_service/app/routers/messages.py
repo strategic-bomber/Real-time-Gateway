@@ -60,6 +60,7 @@ def create_message(
             .filter(
                 Attachment.id.in_(payload.attachment_ids),
                 Attachment.deal_id == deal_id,
+                Attachment.sender_id == user_id,
                 Attachment.status == "uploaded",
                 Attachment.message_id.is_(None),
             )

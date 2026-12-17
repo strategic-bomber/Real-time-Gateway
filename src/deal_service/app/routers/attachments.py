@@ -65,7 +65,7 @@ async def upload_attachments(
 
     existing_attachments = (
         db.query(Attachment)
-        .filter(Attachment.deal_id == deal_id)
+        .filter(Attachment.deal_id == deal_id and Attachment.sender_id == user_id)
         .all()
     )
 
@@ -117,6 +117,7 @@ async def upload_attachments(
             attachment = Attachment(
                 deal_id=deal_id,
                 message_id=None,
+                sender_id=user_id,
                 filename=file.filename or stored_filename,
                 storage_path=f"uploads/{stored_filename}",
                 content_type=file.content_type,
@@ -164,6 +165,7 @@ def delete_attachment(
         .filter(
             Attachment.id == attachment_id,
             Attachment.deal_id == deal_id,
+            Attachment.sender_id == user_id,
         )
         .first()
     )
