@@ -67,7 +67,7 @@ def complete_deal(
                 detail=f"There are changes needed to be made to '{field.name}'",
             )
 
-    deal.status = "completed"
+    deal.change_status("completed")
 
     db.commit()
     db.refresh(deal)
@@ -101,7 +101,7 @@ def receive_deal(
             detail="Deal must be completed before receiving",
         )
 
-    deal.status = "received"
+    deal.change_status("received")
 
     db.commit()
     db.refresh(deal)

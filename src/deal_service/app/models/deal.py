@@ -19,11 +19,28 @@ class Deal(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
 
-    status: Mapped[str] = mapped_column(
-        String,
-        nullable=False,
-        default="in_progress",
-    )
+    # private status so we can't override it from outside
+    _status = mapped_column("status", String, nullable=False)
+
+    ALLOWED_TRANSITIONS = {
+        "in_progress" : {"completed"},
+        "completed": {"received"},
+        "receiver": set(),
+    }
+
+    @property
+    def status(self) -> str:
+        return self._status
+
+    def change_status(self, new_status: str):
+        allowed = self.ALLOWED_TRANSITIONS.get(self._status, set())
+
+        if new_status not in allowed:
+            raise ValueError(
+                f"Invalid status transition: {self._status} -> {new_status}"
+            )
+
+        self._status = new_status
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

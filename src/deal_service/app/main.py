@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.core.database import Base, engine
+from app.core.database import Base, engine, create_deal_status_trigger
 # from app import models
 
 from app.routers import (
@@ -18,6 +18,8 @@ app = FastAPI(
 )
 
 Base.metadata.create_all(bind=engine)
+create_deal_status_trigger()
+
 app.include_router(deals.router)
 app.include_router(fields.router)
 app.include_router(messages.router)
