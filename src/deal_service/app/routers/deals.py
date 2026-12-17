@@ -6,6 +6,7 @@ from app.models import Deal
 from app.schemas import (
     DealResponse,
 )
+from app.services import build_deal_response
 
 router = APIRouter(
     prefix="/deals",
@@ -26,7 +27,7 @@ def get_deal(
             detail="Deal not found",
         )
 
-    return deal
+    return build_deal_response(deal)
 
 # gets list of all deal IDs
 @router.get("/", response_model=list[str])

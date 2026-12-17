@@ -10,3 +10,4 @@ class AttachmentResponse(BaseModel):
     content_type: str
     size_bytes: int
     status: str
+    download_url: str

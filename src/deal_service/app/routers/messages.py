@@ -11,6 +11,7 @@ from app.models import Deal, Message, Attachment
 from app.schemas import (
     MessageResponse, MessageCreate
 )
+from app.services import build_message_response
 
 router = APIRouter(
     prefix="/deals",
@@ -90,7 +91,7 @@ def create_message(
     db.commit()
     db.refresh(message)
 
-    return message
+    return build_message_response(message)
 
 @router.get(
     "/{deal_id}/messages",
@@ -98,8 +99,11 @@ def create_message(
 )
 def get_messages(
     deal_id: str,
+    user_id: str,
     db: Session = Depends(get_db)
 ):
+    get_deal_participant(deal_id, user_id, db)
+    
     deal = db.get(Deal, deal_id)
 
     if deal is None:
@@ -114,4 +118,7 @@ def get_messages(
         .order_by(Message.created_at.asc())
     ).all()
 
-    return messages
+    return [
+        build_message_response(message)
+        for message in messages
+    ]

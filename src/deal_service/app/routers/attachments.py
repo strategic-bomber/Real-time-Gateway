@@ -9,6 +9,7 @@ from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_deal_participant
 from app.models import Deal, Attachment, Message
 from app.schemas import AttachmentResponse
+from app.services import build_attachment_response
 
 router = APIRouter(
     prefix="/deals",
@@ -65,7 +66,10 @@ async def upload_attachments(
 
     existing_attachments = (
         db.query(Attachment)
-        .filter(Attachment.deal_id == deal_id and Attachment.sender_id == user_id)
+        .filter(
+            Attachment.deal_id == deal_id,
+            Attachment.sender_id == user_id
+        )
         .all()
     )
 
@@ -133,7 +137,10 @@ async def upload_attachments(
         for attachment in new_attachments:
             db.refresh(attachment)
 
-        return new_attachments
+        return [
+            build_attachment_response(attachment)
+            for attachment in new_attachments
+        ]
 
     except Exception:
         db.rollback()
