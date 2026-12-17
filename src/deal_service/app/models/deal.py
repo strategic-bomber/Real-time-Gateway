@@ -26,7 +26,7 @@ class Deal(Base):
         None: {"in_progress"},
         "in_progress" : {"completed"},
         "completed": {"received"},
-        "receiver": set(),
+        "received": set(),
     }
 
     @property
