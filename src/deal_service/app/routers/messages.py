@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -118,13 +117,7 @@ def get_messages(
             detail="Couldn't get the deal"
         )
 
-    messages = db.scalars(
-        select(Message)
-        .where(Message.deal_id == deal_id)
-        .order_by(Message.created_at.asc())
-    ).all()
-
     return [
         build_message_response(message)
-        for message in messages
+        for message in deal.messages
     ]

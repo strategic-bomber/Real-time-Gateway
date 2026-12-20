@@ -211,7 +211,7 @@ Content-Type: application/json
 }
 ```
 
-После успешного изменения отправляется событие `field.status_updated`.
+После успешного изменения отправляется событие `field.status_updated`. При `changes_requested` следом отправляется `message.created` с системным сообщением.
 
 **Возможные ошибки:**
 
@@ -589,10 +589,11 @@ X-User-ID: manager-001
 
 События используются для уведомления участников сделки об изменениях без необходимости повторно запрашивать данные через REST API.
 
-Для отправки используется следующий внутренний маршрут Gateway Service:
+Сервис отправляет запрос по адресу из `GATEWAY_URL` со служебным токеном из `GATEWAY_TOKEN`.
 
 ```http
-POST http://localhost:8080/api/v1/events
+POST /api/v1/events
+Authorization: Bearer <GATEWAY_TOKEN>
 ```
 
 Общая структура события:

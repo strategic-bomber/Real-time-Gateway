@@ -1,10 +1,10 @@
-from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.core.config import DATA_DIR, UPLOAD_DIR
 from app.core.database import get_db
 from app.dependencies.auth import get_current_user, get_deal_participant
 from app.models import Deal, Attachment, Message
@@ -16,7 +16,6 @@ router = APIRouter(
     tags=["Attachments"],
 )
 
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_STORAGE_PER_DEAL = 1 * 1024 * 1024 * 1024
 
@@ -189,7 +188,7 @@ def delete_attachment(
             detail="Cannot delete an attachment already attached to a message",
         )
 
-    file_path = Path(__file__).resolve().parents[2] / attachment.storage_path
+    file_path = DATA_DIR / attachment.storage_path
 
     try:
         db.delete(attachment)
@@ -228,7 +227,7 @@ def download_attachment(
             detail="Attachment not found",
         )
 
-    file_path = Path(__file__).resolve().parents[2] / attachment.storage_path
+    file_path = DATA_DIR / attachment.storage_path
 
     if not file_path.is_file():
         raise HTTPException(

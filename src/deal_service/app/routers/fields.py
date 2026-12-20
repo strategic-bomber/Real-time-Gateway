@@ -12,7 +12,7 @@ from app.models import Deal, DealField, Message
 from app.schemas import (
     DealFieldResponse, DealFieldUpdate, DealFieldStatusUpdate,
 )
-from app.services import publish_event
+from app.services import build_message_response, publish_event
 
 router = APIRouter(
     prefix="/deals",
@@ -78,6 +78,7 @@ def update_deal_field(
         payload={
             "fieldName": field_name,
             "value": field.value,
+            "status": field.status,
             "updatedBy": user_id,
         },
     )
@@ -132,6 +133,7 @@ def update_field_status(
         )
 
     field.status = payload.status
+    message = None
 
     if payload.status == "changes_requested":
         message = Message(
@@ -153,5 +155,13 @@ def update_field_status(
             "updatedBy": user_id,
         },
     )
+
+    # В чате и в событии должен быть один и тот же ID из базы.
+    if message is not None:
+        publish_event(
+            event="message.created",
+            room=deal_id,
+            payload=build_message_response(message),
+        )
 
     return field

@@ -1,17 +1,30 @@
+import argparse
+from pathlib import Path
+
 from sqlalchemy.orm import Session
 
+from app.core.config import UPLOAD_DIR
 from app.core.database import Base, SessionLocal, engine
 from app.models import Deal, DealField, Participant
 
 
-def seed_database(db: Session):
+def seed_database(db: Session, *, reset: bool = False, short: bool = False):
     deal_id = "deal-001"
 
     existing_deal = db.get(Deal, deal_id)
-
-    if existing_deal:
+    if existing_deal and not reset:
         print("Demo deal already exists")
         return
+
+    old_files = []
+    if existing_deal:
+        # Удаляем только данные этой сделки и создаём новую в той же транзакции.
+        old_files = [
+            UPLOAD_DIR / Path(attachment.storage_path).name
+            for attachment in existing_deal.attachments
+        ]
+        db.delete(existing_deal)
+        db.flush()
 
     deal = Deal(id=deal_id)
 
@@ -60,6 +73,11 @@ def seed_database(db: Session):
         ),
     ]
 
+    if short:
+        for field in fields:
+            if field.name != "brand":
+                field.status = "approved"
+
     deal.fields = fields
 
     participants = [
@@ -78,18 +96,22 @@ def seed_database(db: Session):
     db.add(deal)
     db.commit()
 
+    # При ошибке записи старая сделка должна сохранить свои файлы.
+    for path in old_files:
+        path.unlink(missing_ok=True)
+
     print("Demo deal created")
 
 
-def main():
-    Base.metadata.create_all(bind=engine);
-    db = SessionLocal()
+def main(*, reset: bool = False, short: bool = False):
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        seed_database(db, reset=reset, short=short)
 
-    try:
-        seed_database(db)
-    finally:
-        db.close()
 
-            
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Подготовить сделку deal-001 для показа")
+    parser.add_argument("--reset", action="store_true", help="Пересоздать сделку и удалить её файлы")
+    parser.add_argument("--short", action="store_true", help="При создании одобрить всё, кроме brand")
+    args = parser.parse_args()
+    main(reset=args.reset, short=args.short)
