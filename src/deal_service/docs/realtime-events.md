@@ -14,22 +14,11 @@ Gateway Service отвечает за дальнейшую доставку со
 
 Для отправки событий Deal Service использует HTTP-клиент `httpx`.
 
-Адрес Gateway Service:
-
-```text
-http://localhost:8080
-```
-
-Endpoint для отправки событий:
+Адрес задаёт `GATEWAY_URL`, локально он равен `http://127.0.0.1:8080`. Сервис передаёт служебный токен из `GATEWAY_TOKEN` в каждом запросе.
 
 ```http
 POST /api/v1/events
-```
-
-Полный URL:
-
-```text
-http://localhost:8080/api/v1/events
+Authorization: Bearer <GATEWAY_TOKEN>
 ```
 
 Отправка реализована в `app/services/event_service.py` с помощью функции `publish_event`.
@@ -78,6 +67,7 @@ http://localhost:8080/api/v1/events
     "payload": {
         "fieldName": "brand",
         "value": "Toyota",
+        "status": "pending",
         "updatedBy": "client-001"
     }
 }
@@ -89,6 +79,7 @@ http://localhost:8080/api/v1/events
 |---|---|---|
 | `fieldName` | string | Название изменённого поля |
 | `value` | string | Новое значение |
+| `status` | string | После редактирования поле снова ожидает проверки (`pending`) |
 | `updatedBy` | string | Идентификатор пользователя, выполнившего изменение |
 
 ### 3.2. field.status_updated
@@ -128,7 +119,7 @@ http://localhost:8080/api/v1/events
 
 Отправляется после создания нового сообщения в переписке сделки.
 
-**Условие отправки:** успешное выполнение запроса `POST /deals/{deal_id}/messages`.
+Событие отправляется после `POST /deals/{deal_id}/messages`. При запросе исправления поля после `field.status_updated` также приходит `message.created` с `sender_id` равным `system`. Сообщение получает тот же ID, что и в истории чата.
 
 В качестве `payload` используется структура ответа `build_message_response`.
 
@@ -257,7 +248,7 @@ http://localhost:8080/api/v1/events
 |---|---|---|
 | `field.updated` | Client | Изменение значения поля |
 | `field.status_updated` | Manager | Изменение статуса проверки поля |
-| `message.created` | Client / Manager | Создание сообщения |
+| `message.created` | Client / Manager / System | Создание сообщения |
 | `deal.completed` | Client | Завершение сделки |
 | `deal.received` | Manager | Подтверждение получения сделки |
 
@@ -303,7 +294,7 @@ publish_event(
 
 | Файл | События |
 |---|---|
-| `routers/fields.py` | `field.updated`, `field.status_updated` |
+| `routers/fields.py` | `field.updated`, `field.status_updated`, `message.created` |
 | `routers/messages.py` | `message.created` |
 | `routers/workflow.py` | `deal.completed`, `deal.received` |
 
