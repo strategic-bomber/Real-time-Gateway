@@ -1,5 +1,5 @@
 // Автономное демо на Pages. Две вкладки одного браузера делят одну сделку.
-const key = 'realtime-gateway:deal-001:v1'
+const key = 'realtime-gateway:deal-001:v2'
 export const labels = {
   brand: 'Марка', model: 'Модель', year: 'Год выпуска', horsePower: 'Мощность, л. с.',
   engineVolume: 'Объём двигателя, л', paintColor: 'Цвет', mileage: 'Пробег, км',
@@ -23,7 +23,7 @@ export function resetDemo() {
     id: 'deal-001', status: 'in_progress', created_at: new Date().toISOString(), messages: [],
     participants: ['client', 'manager'].map(role => ({ role, user_id: role + '-001' })),
     fields: Object.entries(values).map(([name, value]) => ({
-      name, value, status: name === 'brand' ? 'pending' : 'approved',
+      name, value, status: 'pending',
     })),
   }
   save(deal)

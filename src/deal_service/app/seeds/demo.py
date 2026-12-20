@@ -8,7 +8,7 @@ from app.core.database import Base, SessionLocal, engine
 from app.models import Deal, DealField, Participant
 
 
-def seed_database(db: Session, *, reset: bool = False, short: bool = False):
+def seed_database(db: Session, *, reset: bool = False):
     deal_id = "deal-001"
 
     existing_deal = db.get(Deal, deal_id)
@@ -73,11 +73,6 @@ def seed_database(db: Session, *, reset: bool = False, short: bool = False):
         ),
     ]
 
-    if short:
-        for field in fields:
-            if field.name != "brand":
-                field.status = "approved"
-
     deal.fields = fields
 
     participants = [
@@ -103,15 +98,14 @@ def seed_database(db: Session, *, reset: bool = False, short: bool = False):
     print("Demo deal created")
 
 
-def main(*, reset: bool = False, short: bool = False):
+def main(*, reset: bool = False):
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
-        seed_database(db, reset=reset, short=short)
+        seed_database(db, reset=reset)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Подготовить сделку deal-001 для показа")
     parser.add_argument("--reset", action="store_true", help="Пересоздать сделку и удалить её файлы")
-    parser.add_argument("--short", action="store_true", help="При создании одобрить всё, кроме brand")
     args = parser.parse_args()
-    main(reset=args.reset, short=args.short)
+    main(reset=args.reset)
