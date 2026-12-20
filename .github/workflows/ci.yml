@@ -1,0 +1,50 @@
+name: CI and Pages
+
+on:
+  pull_request:
+  push:
+    branches: [test, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv==0.8.17
+      - name: Start containers
+        run: docker compose up -d --build --wait --wait-timeout 90
+      - name: Run unit and integration tests through Nginx
+        env:
+          DEMO_URL: http://127.0.0.1:3000
+        run: uv run --locked --all-packages python -m unittest discover -s tests -v
+      - if: failure()
+        run: docker compose logs --tail 100
+      - if: always()
+        run: docker compose down
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: frontend
+
+  pages:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
