@@ -37,14 +37,14 @@ Backend-сервис для управления сделками по выку�
 ### 1. Клонирование репозитория
 
 ```bash
-git clone <repository-url>
-cd deal_service
+git clone https://github.com/strategic-bomber/Real-time-Gateway.git
+cd Real-time-Gateway/src/deal_service
 ```
 
 ### 2. Установка зависимостей
 
 ```bash
-uv sync
+uv sync --locked --all-packages
 ```
 
 Команда создаст виртуальное окружение `.venv` и установит зависимости, указанные в `pyproject.toml` и `uv.lock`.
@@ -54,7 +54,7 @@ uv sync
 Для создания демонстрационной сделки выполните:
 
 ```bash
-uv run python -m app.seeds.demo
+uv run --locked --all-packages python -m app.seeds.demo
 ```
 
 Скрипт создаёт базу данных и добавляет демонстрационную сделку `deal-001`, если она ещё не существует.
@@ -68,12 +68,12 @@ uv run python -m app.seeds.demo
 
 Также создаются демонстрационные поля с информацией об автомобиле.
 
-Повторный запуск скрипта не создаёт дубликаты сделки.
+Повторный запуск сохраняет текущую сделку. Для нового показа добавьте `--reset` в конец команды. Это пересоздаст только `deal-001` и удалит её сообщения и вложения. Флаг `--short` при создании оставляет на проверку только поле `brand`. Для короткой репетиции с нуля используйте оба флага. После сброса перезапустите Gateway и обновите вкладки, чтобы очистить старую историю.
 
 ### 4. Запуск приложения
 
 ```bash
-uv run uvicorn app.main:app --reload
+uv run --locked --all-packages uvicorn app.main:app --reload
 ```
 
 После запуска API будет доступен по адресу:
@@ -102,15 +102,13 @@ GET http://localhost:8000/health
 }
 ```
 
-### 5. Gateway Service
+### 5. Настройки окружения
 
-Для доставки событий в реальном времени должен быть запущен Gateway Service.
-
-Deal Service отправляет события по адресу:
-
-```text
-http://localhost:8080/api/v1/events
-```
+| Переменная | Локальное значение по умолчанию | Назначение |
+|---|---|---|
+| `DEAL_DATA_DIR` | `src/deal_service` | Общий каталог для `deals.db` и `uploads/`. Используйте одно значение при создании данных и запуске сервиса. |
+| `GATEWAY_URL` | `http://127.0.0.1:8080` | Адрес Gateway для отправки `POST /api/v1/events`. В Compose используется `http://gateway:8080`. |
+| `GATEWAY_TOKEN` | `local-publisher` | Служебный Bearer-токен. Перед публичным показом задайте собственное одинаковое значение в обоих сервисах. |
 
 Если Gateway Service недоступен, основные операции Deal Service продолжают выполняться, но доставка событий не гарантируется.
 
@@ -145,12 +143,10 @@ deal_service/
 │   ├── services/       # Вспомогательная логика
 │   └── main.py         # Точка входа приложения
 ├── docs/               # Документация
-├── tests/              # Автоматизированные тесты
 ├── uploads/            # Загруженные файлы
 ├── deals.db            # SQLite database
 ├── README.md
-├── pyproject.toml
-└── uv.lock
+└── pyproject.toml
 ```
 
 ## Документация

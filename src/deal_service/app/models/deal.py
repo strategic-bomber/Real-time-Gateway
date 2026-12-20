@@ -64,6 +64,7 @@ class Deal(Base):
     # ORM relationship between Deal and Message
     messages: Mapped[list["Message"]] = relationship(
         back_populates="deal",
+        order_by="(Message.created_at, Message.id)",
         cascade="all, delete-orphan",
     )
 
