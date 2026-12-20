@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Поток · Выкуп автомобиля</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <strong class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="10" fill="#6a46ee"/>
+        <path d="M5 20 12 10h6L9 23zm8 3 9-13h6l-9 13z" fill="white"/>
+      </svg>Поток</strong>
+      <nav>
+        <button id="dealTab" aria-pressed="true">Сделка</button>
+        <button id="labTab" aria-pressed="false">Проверка Gateway</button>
+      </nav>
+      <button id="mode"></button>
+      <div class="role">
+        <button id="client">Клиент</button>
+        <button id="manager">Менеджер</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <dialog id="settings">
+      <button class="close" aria-label="Закрыть">×</button>
+      <h2>Режим работы</h2>
+      <p>Автономная сделка хранится в этом браузере. Для проверки Gateway подключите сервер команды.</p>
+      <button id="offline">Автономное демо</button>
+      <button id="reset">Сбросить демо</button>
+      <button id="local">Сервер Docker</button>
+      <form id="connect">
+        <label>Адрес вашего сервера ngrok<input type="url" required id="endpoint" placeholder="https://….ngrok-free.app"></label>
+        <p>Выбирайте только свой сервер. Используйте вымышленные данные и тестовые файлы.</p>
+        <button class="primary">Подключить сервер</button>
+        <p id="connectError" role="alert"></p>
+      </form>
+    </dialog>
+    <div id="notice" role="alert" hidden></div>
+
+    <section id="workspace">
+      <div class="intro">
+        <div>
+          <div class="eyebrow">Выкуп автомобиля <span>/</span> Сделка № 001</div>
+          <h1 id="title">Загрузка сделки…</h1>
+        </div>
+        <div class="stage">
+          <span id="status"></span>
+          <a id="other" target="_blank" rel="noopener">Открыть вторую роль ↗</a>
+        </div>
+      </div>
+      <ol class="steps">
+        <li>Проверка данных</li><li>Завершение выкупа</li><li>Приём на склад</li>
+      </ol>
+      <div class="columns">
+        <article class="panel deal">
+          <div class="heading">
+            <h2>Данные автомобиля</h2>
+            <span class="connection" id="sseState">SSE</span>
+          </div>
+          <div class="meter"><progress id="progress" max="10" value="0"></progress><span id="count"></span></div>
+          <div id="fields"></div>
+          <div class="actions">
+            <span id="tip"></span>
+            <button id="finish" class="primary" disabled>Завершить выкуп</button>
+          </div>
+        </article>
+        <article class="panel chat">
+          <div class="heading">
+            <h2>Чат сделки</h2>
+            <span class="connection" id="wsState">WebSocket</span>
+          </div>
+          <div id="messages" role="log"></div>
+          <form id="chatForm">
+            <div id="draft" hidden><span></span><button type="button" aria-label="Убрать файл">×</button></div>
+            <div class="composer">
+              <input id="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
+              <button id="attach" type="button" title="Прикрепить файл" aria-label="Прикрепить файл">
+                <svg width="20" height="20" viewBox="0 0 24 24"><path d="m20 11-8.5 8.5a6 6 0 0 1-8.5-8.4l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.9-2.9l8-8"/></svg>
+              </button>
+              <input id="text" aria-label="Сообщение" placeholder="Написать сообщение…" autocomplete="off">
+              <button class="primary" id="send" aria-label="Отправить" title="Отправить">
+                <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+              </button>
+            </div>
+          </form>
+        </article>
+      </div>
+    </section>
+
+    <section id="lab" hidden>
+      <div class="intro"><h1>Проверка Gateway</h1></div>
+      <div class="panel controls">
+        <label>Комната<input id="room" value="orders"></label>
+        <label>Учебный токен<input id="token" value="demo"></label>
+        <button id="publish" class="primary">Отправить тестовое событие</button>
+      </div>
+      <p>Отключите один канал, отправьте события в orders и подключитесь снова. Журнал покажет, что пришло за время обрыва.</p>
+      <div class="columns logs"></div>
+    </section>
+  </main>
+</body>
+</html>
