@@ -3,55 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Поток · Выкуп автомобиля</title>
+  <title>Выкуп автомобиля</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <header>
-    <div class="wrap bar">
-      <strong class="logo"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="10" fill="#6a46ee"/>
-        <path d="M5 20 12 10h6L9 23zm8 3 9-13h6l-9 13z" fill="white"/>
-      </svg>Поток</strong>
-      <nav>
-        <button id="dealTab" aria-pressed="true">Сделка</button>
-        <button id="labTab" aria-pressed="false">Проверка Gateway</button>
-      </nav>
-      <button id="mode"></button>
-      <div class="role">
-        <button id="client">Клиент</button>
-        <button id="manager">Менеджер</button>
-      </div>
-    </div>
-  </header>
-
   <main class="wrap">
-    <dialog id="settings">
-      <button class="close" aria-label="Закрыть">×</button>
-      <h2>Режим работы</h2>
-      <p>Автономная сделка хранится в этом браузере. Для проверки Gateway подключите сервер команды.</p>
-      <button id="offline">Автономное демо</button>
-      <button id="reset">Сбросить демо</button>
-      <button id="local">Сервер Docker</button>
-      <form id="connect">
-        <label>Адрес вашего сервера ngrok<input type="url" required id="endpoint" placeholder="https://….ngrok-free.app"></label>
-        <p>Выбирайте только свой сервер. Используйте вымышленные данные и тестовые файлы.</p>
-        <button class="primary">Подключить сервер</button>
-        <p id="connectError" role="alert"></p>
-      </form>
-    </dialog>
     <div id="notice" role="alert" hidden></div>
 
     <section id="workspace">
       <div class="intro">
         <div>
           <div class="eyebrow">Выкуп автомобиля <span>/</span> Сделка № 001</div>
-          <h1 id="title">Загрузка сделки…</h1>
+          <div class="title-row">
+            <h1 id="title">Загрузка сделки…</h1>
+            <span id="status"></span>
+          </div>
         </div>
         <div class="stage">
-          <span id="status"></span>
+          <div class="role" role="group" aria-label="Роль">
+            <button id="client">Клиент</button>
+            <button id="manager">Менеджер</button>
+          </div>
           <a id="other" target="_blank" rel="noopener">Открыть вторую роль ↗</a>
         </div>
       </div>
@@ -92,17 +66,7 @@
           </form>
         </article>
       </div>
-    </section>
-
-    <section id="lab" hidden>
-      <div class="intro"><h1>Проверка Gateway</h1></div>
-      <div class="panel controls">
-        <label>Комната<input id="room" value="orders"></label>
-        <label>Учебный токен<input id="token" value="demo"></label>
-        <button id="publish" class="primary">Отправить тестовое событие</button>
-      </div>
-      <p>Отключите один канал, отправьте события в orders и подключитесь снова. Журнал покажет, что пришло за время обрыва.</p>
-      <div class="columns logs"></div>
+      <button id="reset" hidden>Сбросить демо</button>
     </section>
   </main>
 </body>

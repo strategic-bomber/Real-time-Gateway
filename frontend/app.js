@@ -1,60 +1,30 @@
 import {readDemo, resetDemo, demoAction, labels} from './demo.js'
-import {channel, setupLab} from './gateway.js'
+import {channel} from './gateway.js'
+import {apiBase} from './config.js'
 
 const $ = id => document.getElementById(id)
-const onPages = location.hostname.endsWith('.github.io')
 const role = new URLSearchParams(location.search).get('role') === 'manager' ? 'manager' : 'client'
 const manager = role === 'manager'
 const user = role + '-001'
 const room = 'deal-001'
-const storageKey = 'real-time-gateway:server'
-const base = localStorage.getItem(storageKey) ?? (onPages ? '' : location.origin)
+const base = apiBase.replace(/\/$/, '')
 const demo = !base
 const pending = new Map()
 let deal, noticeTimer
 
 function report(error) {
   $('notice').textContent = error.message === 'Failed to fetch'
-    ? 'Сервер недоступен. Проверьте подключение или выберите автономное демо.' : error.message
+    ? 'Сервер недоступен. Проверьте подключение и адрес API в config.js.' : error.message
   $('notice').hidden = false
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => $('notice').hidden = true, 6000)
 }
 
-function setMode(address) {
-  localStorage.setItem(storageKey, address)
-  location.reload()
-}
-
-$('mode').textContent = (demo ? 'Автономное демо' : base === location.origin ? 'Docker' : 'ngrok') + ' ⌄'
-$('mode').onclick = () => $('settings').showModal()
-document.querySelector('.close').onclick = () => $('settings').close()
-$('offline').onclick = () => setMode('')
-$('local').hidden = onPages
-$('local').onclick = () => setMode(location.origin)
 $('reset').hidden = !demo
 $('reset').onclick = () => {
   if (confirm('Удалить изменения и сообщения только в автономном демо?')) {
     resetDemo()
     location.reload()
-  }
-}
-if (base && base !== location.origin) $('endpoint').value = base
-$('connect').onsubmit = async event => {
-  event.preventDefault()
-  try {
-    const url = new URL($('endpoint').value)
-    if (url.protocol !== 'https:' || !/^[a-z0-9-]+\.ngrok-free\.(app|dev)$/.test(url.hostname)) {
-      throw new Error('Укажите HTTPS-адрес бесплатного домена ngrok.')
-    }
-    const response = await fetch(url.origin + '/ping', {
-      headers: {'ngrok-skip-browser-warning': '1'}, signal: AbortSignal.timeout(6000)
-    })
-    if (!response.ok || (await response.json()).message !== 'pong') throw new Error()
-    setMode(url.origin)
-  } catch (error) {
-    $('connectError').textContent = error.message.startsWith('Укажите')
-      ? error.message : 'Gateway не ответил. Проверьте адрес и доступность туннеля.'
   }
 }
 
@@ -68,14 +38,6 @@ for (const name of ['client', 'manager']) {
 }
 $('other').href = '?role=' + (manager ? 'client' : 'manager')
 $('other').textContent = 'Открыть окно ' + (manager ? 'клиента' : 'менеджера') + ' ↗'
-$('dealTab').onclick = () => switchTab(false)
-$('labTab').onclick = () => demo ? $('settings').showModal() : switchTab(true)
-function switchTab(lab) {
-  $('dealTab').setAttribute('aria-pressed', !lab)
-  $('labTab').setAttribute('aria-pressed', lab)
-  $('workspace').hidden = lab
-  $('lab').hidden = !lab
-}
 
 async function request(path, method = 'GET', body) {
   const headers = {'X-User-ID': user}
@@ -311,7 +273,6 @@ if (demo) {
   $('wsState').hidden = $('sseState').hidden = true
   window.addEventListener('storage', () => refresh())
 } else {
-  setupLab(base, report)
   for (const protocol of ['WebSocket', 'SSE']) {
     const ws = protocol === 'WebSocket'
     const badge = $(ws ? 'wsState' : 'sseState')
