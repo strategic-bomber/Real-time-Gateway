@@ -1,0 +1,58 @@
+services:
+  gateway:
+    build: .
+    image: ${COMPOSE_PROJECT_NAME}-backend:local
+    pull_policy: never
+    # Комнаты и история хранятся в памяти одного процесса.
+    command: uvicorn gateway.main:app --app-dir src --host 0.0.0.0 --port 8080 --workers 1 --no-access-log
+    environment:
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-local-publisher}
+      HISTORY_TTL_SECONDS: ${HISTORY_TTL_SECONDS:-600}
+      HISTORY_LIMIT: ${HISTORY_LIMIT:-100}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  deal-service:
+    # Образ с обоими приложениями собирается один раз в gateway.
+    image: ${COMPOSE_PROJECT_NAME}-backend:local
+    pull_policy: never
+    working_dir: /app/src/deal_service
+    command: sh -c "python -m app.seeds.demo && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-local-publisher}
+      DEAL_DATA_DIR: /data
+    volumes:
+      - deals:/data
+    depends_on:
+      gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  web:
+    image: nginx:stable-alpine
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      gateway:
+        condition: service_healthy
+      deal-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+volumes:
+  deals:
